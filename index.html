@@ -213,14 +213,11 @@
   }
   .bill-copy{
     width:100%;
-    height:142mm;
     border:1.4px solid #222;
     padding:7mm 8mm;
     position:relative;
     font-family:Georgia,'Times New Roman',serif;
     color:#111;
-    display:flex;
-    flex-direction:column;
   }
   .bill-copy .bhead{text-align:center;margin-bottom:3mm;}
   .bill-copy .bhead h2{margin:0;font-size:16px;letter-spacing:.03em;}
@@ -241,9 +238,41 @@
   }
   .in-word span{font-weight:400;font-style:italic;}
   .sign-row{
-    display:flex;justify-content:space-between;margin-top:auto;padding-top:14mm;font-size:10.5px;
+    display:flex;justify-content:space-between;margin-top:16mm;font-size:10.5px;
   }
-  .sign-row div{border-top:1px solid #333;padding-top:3px;width:38mm;text-align:center;}
+  .sign-box{width:38mm;text-align:center;}
+  .sign-slot{height:14mm;display:flex;align-items:flex-end;justify-content:center;}
+  .sign-slot img{max-height:14mm;max-width:36mm;object-fit:contain;}
+  .sign-line{border-top:1px solid #333;padding-top:3px;margin-top:2px;}
+
+  .sign-upload-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+  }
+  .sign-upload{
+    background:#fff;
+    border:1.5px dashed var(--field-border);
+    border-radius:8px;
+    padding:12px;
+    text-align:center;
+  }
+  .sign-upload input[type=file]{
+    width:100%;
+    font-size:12px;
+    margin-top:6px;
+  }
+  .sign-thumb{
+    max-height:50px;
+    max-width:100%;
+    margin-top:8px;
+    display:none;
+    object-fit:contain;
+  }
+  .sign-clear{
+    background:none;border:none;color:var(--accent);font-size:11px;font-weight:700;
+    margin-top:6px;cursor:pointer;display:none;text-decoration:underline;
+  }
 
   @media print{
     body{background:#fff !important;padding:0;margin:0;}
@@ -325,10 +354,34 @@
       <textarea id="remarks" placeholder="Type work details / remarks here..."></textarea>
     </div>
 
+    <div class="card">
+      <p class="section-label">Signatures (optional)</p>
+      <div class="sign-upload-grid">
+        <div class="sign-upload">
+          <label>Prepared By</label>
+          <input type="file" accept="image/*" onchange="handleSignUpload(this,'sign1')">
+          <img class="sign-thumb" id="sign1_thumb">
+          <button type="button" class="sign-clear" id="sign1_clear" onclick="clearSign('sign1')">Remove</button>
+        </div>
+        <div class="sign-upload">
+          <label>Checked By</label>
+          <input type="file" accept="image/*" onchange="handleSignUpload(this,'sign2')">
+          <img class="sign-thumb" id="sign2_thumb">
+          <button type="button" class="sign-clear" id="sign2_clear" onclick="clearSign('sign2')">Remove</button>
+        </div>
+        <div class="sign-upload">
+          <label>Approved By</label>
+          <input type="file" accept="image/*" onchange="handleSignUpload(this,'sign3')">
+          <img class="sign-thumb" id="sign3_thumb">
+          <button type="button" class="sign-clear" id="sign3_clear" onclick="clearSign('sign3')">Remove</button>
+        </div>
+      </div>
+    </div>
+
     <div class="submit-bar">
       <button type="button" class="btn btn-accent" onclick="generateBill()">Generate Bill →</button>
     </div>
-    <p class="footnote">Bill fits within half of an A4 sheet when printed.</p>
+    <p class="footnote">Bill size adjusts automatically — stays within half a page for a few items, grows up to a full A4 page for more.</p>
   </div>
 
   <div id="previewShell" class="preview-shell">
@@ -347,6 +400,28 @@
 
 <script>
 let rowCount = 0;
+let signData = { sign1: null, sign2: null, sign3: null };
+
+function handleSignUpload(input, key){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    signData[key] = e.target.result;
+    const thumb = document.getElementById(key + '_thumb');
+    thumb.src = e.target.result;
+    thumb.style.display = 'inline-block';
+    document.getElementById(key + '_clear').style.display = 'inline-block';
+  };
+  reader.readAsDataURL(file);
+}
+function clearSign(key){
+  signData[key] = null;
+  const thumb = document.getElementById(key + '_thumb');
+  thumb.src = '';
+  thumb.style.display = 'none';
+  document.getElementById(key + '_clear').style.display = 'none';
+}
 
 function todayISO(){
   const d = new Date();
@@ -493,7 +568,17 @@ function buildBillHTML(){
     '<td>' + total.toLocaleString('en-IN',{maximumFractionDigits:2}) + '</td><td></td></tr>' +
     '</tbody></table>' +
     '<div class="in-word">In Word: <span>' + words + '</span></div>' +
-    '<div class="sign-row"><div>Prepared By</div><div>Checked By</div><div>Approved By</div></div>';
+    '<div class="sign-row">' +
+      signBox('sign1', 'Prepared By') +
+      signBox('sign2', 'Checked By') +
+      signBox('sign3', 'Approved By') +
+    '</div>';
+}
+
+function signBox(key, label){
+  const img = signData[key] ? ('<img src="' + signData[key] + '">') : '';
+  return '<div class="sign-box"><div class="sign-slot">' + img + '</div>' +
+    '<div class="sign-line">' + label + '</div></div>';
 }
 
 function generateBill(){
