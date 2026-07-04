@@ -287,7 +287,7 @@
         </div>
         <div>
           <label>Bill No.</label>
-          <input type="text" id="billNo" readonly>
+          <input type="text" id="billNo" placeholder="Type bill no.">
         </div>
       </div>
     </div>
@@ -357,11 +357,6 @@ function formatDateDMY(iso){
   const parts = iso.split('-');
   const y = parts[0], m = parts[1], d = parts[2];
   return d + '.' + m + '.' + y.slice(2);
-}
-
-function initBillNo(){
-  let n = parseInt(localStorage.getItem('dgl_bill_seq') || '0', 10) + 1;
-  document.getElementById('billNo').value = 'DGL-' + String(n).padStart(4,'0');
 }
 
 function makeRow(item, unit, qty, rate){
@@ -512,9 +507,6 @@ function generateBill(){
   document.getElementById('formView').style.display = 'none';
   document.getElementById('previewShell').classList.add('active');
 
-  let n = parseInt(localStorage.getItem('dgl_bill_seq') || '0', 10) + 1;
-  localStorage.setItem('dgl_bill_seq', n);
-
   window.scrollTo({top:0, behavior:'smooth'});
 }
 function backToForm(){
@@ -556,7 +548,6 @@ async function downloadPDF(){
 }
 
 document.getElementById('billDate').value = todayISO();
-initBillNo();
 resetRows();
 </script>
 </body>
