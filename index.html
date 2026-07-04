@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>DGL Bill Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2b3a;
+    --navy:#16324f;
+    --navy-deep:#0d2136;
+    --paper:#fbf8f2;
+    --line:#c9c2b2;
+    --accent:#a6402c;
+    --accent-soft:#f1e3dd;
+    --field:#ffffff;
+    --field-border:#c7cdd6;
+    --shadow:0 8px 24px rgba(13,33,54,0.14);
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, #1d3d5f 0%, transparent 45%),
+      var(--navy-deep);
+    background-attachment:fixed;
+    min-height:100vh;
+    font-family:'Segoe UI', Roboto, Arial, sans-serif;
+    color:var(--ink);
+    padding:20px 12px 60px;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+
+  .masthead{
+    text-align:center;
+    color:#eef2f6;
+    margin-bottom:22px;
+  }
+  .masthead .eyebrow{
+    letter-spacing:.22em;
+    font-size:11px;
+    text-transform:uppercase;
+    color:#8fb0cf;
+    margin-bottom:6px;
+  }
+  .masthead h1{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:26px;
+    margin:0 0 4px;
+    color:#fff;
+  }
+  .masthead p{margin:0;font-size:13px;color:#a9bccd;}
+
+  .card{
+    background:var(--paper);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:20px 18px 24px;
+    margin-bottom:18px;
+    border:1px solid #e6ded0;
+  }
+
+  .section-label{
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:700;
+    margin:0 0 12px;
+    border-bottom:2px solid var(--accent-soft);
+    padding-bottom:8px;
+  }
+
+  .grid-top{
+    display:grid;
+    grid-template-columns:1.4fr 1.4fr 1fr 1fr;
+    gap:12px;
+    margin-bottom:6px;
+  }
+  @media (max-width:680px){
+    .grid-top{grid-template-columns:1fr 1fr;}
+  }
+  label{
+    display:block;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color:#5b6b7a;
+    margin-bottom:5px;
+  }
+  input[type=text], input[type=date], input[type=number], textarea{
+    width:100%;
+    border:1.5px solid var(--field-border);
+    background:var(--field);
+    border-radius:7px;
+    padding:9px 10px;
+    font-size:14.5px;
+    font-family:inherit;
+    color:var(--ink);
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus, textarea:focus{
+    outline:none;
+    border-color:var(--navy);
+    box-shadow:0 0 0 3px rgba(22,50,79,0.12);
+  }
+
+  /* --- item table --- */
+  .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:8px;}
+  table.items{
+    width:100%;
+    border-collapse:collapse;
+    min-width:640px;
+  }
+  table.items th{
+    background:var(--navy);
+    color:#fff;
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    padding:10px 8px;
+    text-align:center;
+    font-weight:700;
+  }
+  table.items td{
+    border:1px solid #e1dbcd;
+    padding:6px;
+    text-align:center;
+    background:#fff;
+    font-size:14px;
+  }
+  table.items td input{
+    border:1px solid transparent;
+    text-align:center;
+    padding:7px 6px;
+    background:#fbfbfa;
+  }
+  table.items td input:focus{background:#fff;}
+  table.items td.item-cell input{text-align:left;}
+  table.items td.amount-cell{
+    font-weight:700;
+    color:var(--navy);
+    background:#f3f6f9;
+  }
+  .row-del{
+    background:none;border:none;color:#b23b2c;font-size:18px;cursor:pointer;line-height:1;padding:4px;
+  }
+  .row-del:hover{color:#7c2a20;}
+
+  .table-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;}
+  .btn{
+    border:none;
+    border-radius:8px;
+    padding:11px 18px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    transition:transform .1s, box-shadow .15s, background .15s;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-outline{background:#fff;border:1.5px solid var(--navy);color:var(--navy);}
+  .btn-outline:hover{background:#eef3f7;}
+  .btn-accent{background:var(--accent);color:#fff;}
+  .btn-accent:hover{background:#8e3423;}
+  .btn-navy{background:var(--navy);color:#fff;}
+  .btn-navy:hover{background:var(--navy-deep);}
+  .btn-ghost{background:transparent;color:#5b6b7a;border:1.5px solid var(--field-border);}
+  .btn-ghost:hover{background:#f1eee6;}
+  .btn-block{width:100%;}
+
+  .totals-row{
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    gap:14px;
+    margin-top:14px;
+    padding:12px 14px;
+    background:#eef3f7;
+    border-radius:8px;
+    border:1px solid #d7e2ea;
+  }
+  .totals-row .lbl{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#41576a;}
+  .totals-row .val{font-size:22px;font-weight:800;color:var(--navy);}
+
+  .words-preview{
+    margin-top:10px;
+    font-size:13.5px;
+    font-style:italic;
+    color:#5b6b7a;
+    padding:0 2px;
+  }
+  .words-preview b{color:var(--ink);font-style:normal;}
+
+  .remarks-wrap textarea{min-height:90px;resize:vertical;}
+
+  .submit-bar{
+    display:flex;
+    justify-content:center;
+    margin-top:6px;
+  }
+  .submit-bar .btn{padding:14px 34px;font-size:16px;}
+
+  /* ---------- PRINT / PREVIEW AREA ---------- */
+  .preview-shell{display:none;}
+  .preview-shell.active{display:block;}
+  .preview-toolbar{
+    display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:16px;
+  }
+
+  .a4-page{
+    width:210mm;
+    max-width:100%;
+    min-height:297mm;
+    background:#fff;
+    margin:0 auto;
+    box-shadow:var(--shadow);
+    padding:8mm;
+    display:flex;
+    flex-direction:column;
+    gap:6mm;
+  }
+  .bill-copy{
+    flex:1;
+    border:1.4px solid #222;
+    padding:6mm 7mm;
+    position:relative;
+    font-family:Georgia,'Times New Roman',serif;
+    color:#111;
+    display:flex;
+    flex-direction:column;
+  }
+  .copy-tag{
+    position:absolute;
+    top:4mm;right:6mm;
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:#888;
+    font-family:Arial,sans-serif;
+  }
+  .bill-copy .bhead{text-align:center;margin-bottom:3mm;}
+  .bill-copy .bhead h2{margin:0;font-size:16px;letter-spacing:.03em;}
+  .bill-copy .bhead h3{margin:2px 0 0;font-size:13px;font-weight:600;}
+  .bill-meta{
+    display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3mm;font-weight:700;
+  }
+  table.print-table{width:100%;border-collapse:collapse;font-size:11px;flex:1;}
+  table.print-table th,table.print-table td{border:1px solid #333;padding:3mm 2mm;text-align:center;}
+  table.print-table th{background:#eef1f4;font-size:10.5px;}
+  table.print-table td.p-item{text-align:left;}
+  table.print-table td.p-remarks{
+    font-size:11px;text-align:left;vertical-align:top;padding:2mm 3mm;
+  }
+  .print-total-row td{font-weight:700;background:#f7f7f5;}
+  .in-word{
+    margin-top:3mm;font-size:11.5px;font-weight:700;
+  }
+  .in-word span{font-weight:400;font-style:italic;}
+  .sign-row{
+    display:flex;justify-content:space-between;margin-top:auto;padding-top:6mm;font-size:10.5px;
+  }
+  .sign-row div{border-top:1px solid #333;padding-top:2px;width:38mm;text-align:center;}
+
+  @media print{
+    body{background:#fff !important;padding:0;margin:0;}
+    .no-print{display:none !important;}
+    .wrap > *:not(.preview-shell){display:none !important;}
+    .preview-shell{display:block !important;}
+    .a4-page{box-shadow:none;margin:0;width:210mm;min-height:297mm;padding:6mm;}
+    @page{size:A4;margin:0;}
+  }
+
+  .footnote{
+    text-align:center;color:#7d93a6;font-size:12px;margin-top:10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead no-print">
+    <div class="eyebrow">Daily Wage &amp; Site Bill</div>
+    <h1>Bill Submission Sheet</h1>
+    <p>Fill in items, quantity &amp; rate — amount, total and words are calculated automatically</p>
+  </div>
+
+  <!-- ===== FORM VIEW ===== -->
+  <div id="formView" class="no-print">
+
+    <div class="card">
+      <p class="section-label">Project Details</p>
+      <div class="grid-top">
+        <div>
+          <label>Project Name</label>
+          <input type="text" id="projectName" value="DGL UNIT 2 PROJECT">
+        </div>
+        <div>
+          <label>Location</label>
+          <input type="text" id="location" value="Nayonpur Gazipur">
+        </div>
+        <div>
+          <label>Date</label>
+          <input type="date" id="billDate">
+        </div>
+        <div>
+          <label>Bill No.</label>
+          <input type="text" id="billNo" readonly>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-label">Items</p>
+      <div class="table-scroll">
+        <table class="items" id="itemsTable">
+          <thead>
+            <tr>
+              <th style="width:36px;">SL</th>
+              <th>Items</th>
+              <th style="width:70px;">Unit</th>
+              <th style="width:80px;">Qty</th>
+              <th style="width:90px;">Rate</th>
+              <th style="width:100px;">Amount</th>
+              <th style="width:34px;"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
+      <div class="table-actions">
+        <button type="button" class="btn btn-outline" onclick="addRow()">+ Add Row</button>
+        <button type="button" class="btn btn-ghost" onclick="resetRows()">Reset Items</button>
+      </div>
+
+      <div class="totals-row">
+        <span class="lbl">Total Amount</span>
+        <span class="val" id="totalDisplay">0</span>
+      </div>
+      <div class="words-preview">In Word: <b id="wordsDisplay">Zero</b></div>
+    </div>
+
+    <div class="card remarks-wrap">
+      <p class="section-label">Remarks</p>
+      <textarea id="remarks" placeholder="Type work details / remarks here...">WHB Fire Door Finishing Work</textarea>
+    </div>
+
+    <div class="submit-bar">
+      <button type="button" class="btn btn-accent" onclick="generateBill()">Generate Bill →</button>
+    </div>
+    <p class="footnote">One click makes a print-ready bill — 2 copies fit on a single A4 sheet.</p>
+  </div>
+
+  <!-- ===== PREVIEW / PRINT VIEW ===== -->
+  <div id="previewShell" class="preview-shell">
+    <div class="preview-toolbar no-print">
+      <button type="button" class="btn btn-ghost" onclick="backToForm()">← Edit Bill</button>
+      <button type="button" class="btn btn-navy" onclick="window.print()">🖨️ Print</button>
+      <button type="button" class="btn btn-accent" id="downloadBtn" onclick="downloadPDF()">⬇ Download PDF</button>
+    </div>
+
+    <div class="a4-page" id="printArea">
+      <div class="bill-copy" id="copy1"></div>
+      <div class="bill-copy" id="copy2"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let rowCount = 0;
+
+function todayISO(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+function formatDateDMY(iso){
+  if(!iso) return '';
+  const [y,m,d] = iso.split('-');
+  return `${d}.${m}.${y.slice(2)}`;
+}
+
+// ---------- Bill No (auto, persisted) ----------
+function initBillNo(){
+  let n = parseInt(localStorage.getItem('dgl_bill_seq') || '0', 10) + 1;
+  document.getElementById('billNo').value = 'DGL-' + String(n).padStart(4,'0');
+}
+
+// ---------- Row management ----------
+function makeRow(item='', unit='nos', qty='', rate=''){
+  rowCount++;
+  const tr = document.createElement('tr');
+  tr.dataset.id = rowCount;
+  tr.innerHTML = `
+    <td class="sl-cell">${rowCount}</td>
+    <td class="item-cell"><input type="text" class="f-item" value="${item}" placeholder="Item name"></td>
+    <td><input type="text" class="f-unit" value="${unit}"></td>
+    <td><input type="number" class="f-qty" value="${qty}" min="0" step="any" oninput="calcRow(this)"></td>
+    <td><input type="number" class="f-rate" value="${rate}" min="0" step="any" oninput="calcRow(this)"></td>
+    <td class="amount-cell f-amount">0</td>
+    <td><button type="button" class="row-del" onclick="deleteRow(this)" title="Remove row">✕</button></td>
+  `;
+  return tr;
+}
+function addRow(item, unit, qty, rate){
+  const body = document.getElementById('itemsBody');
+  body.appendChild(makeRow(item, unit, qty, rate));
+  renumber();
+}
+function deleteRow(btn){
+  const body = document.getElementById('itemsBody');
+  if(body.children.length <= 1) return;
+  btn.closest('tr').remove();
+  renumber();
+  calcTotal();
+}
+function renumber(){
+  document.querySelectorAll('#itemsBody tr').forEach((tr,i)=>{
+    tr.querySelector('.sl-cell').textContent = i+1;
+  });
+}
+function resetRows(){
+  document.getElementById('itemsBody').innerHTML = '';
+  rowCount = 0;
+  addRow('Daily Raj Mason','nos','1','850');
+  addRow('Daily Raj Helper','nos','1','600');
+  addRow();
+  addRow();
+  calcTotal();
+}
+function calcRow(el){
+  const tr = el.closest('tr');
+  const qty = parseFloat(tr.querySelector('.f-qty').value) || 0;
+  const rate = parseFloat(tr.querySelector('.f-rate').value) || 0;
+  const amt = qty * rate;
+  tr.querySelector('.f-amount').textContent = amt ? amt.toLocaleString('en-IN', {maximumFractionDigits:2}) : '0';
+  calcTotal();
+}
+function calcTotal(){
+  let total = 0;
+  document.querySelectorAll('#itemsBody tr').forEach(tr=>{
+    const qty = parseFloat(tr.querySelector('.f-qty').value) || 0;
+    const rate = parseFloat(tr.querySelector('.f-rate').value) || 0;
+    total += qty * rate;
+  });
+  document.getElementById('totalDisplay').textContent = total.toLocaleString('en-IN', {maximumFractionDigits:2});
+  document.getElementById('wordsDisplay').textContent = numberToWords(Math.round(total));
+  return total;
+}
+
+// ---------- Number to words (Taka - lakh/crore system) ----------
+function numberToWords(num){
+  if(!num || num <= 0) return 'Zero';
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+    "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+  function threeDigits(n){
+    let str = "";
+    if(n >= 100){
+      str += ones[Math.floor(n/100)] + " Hundred";
+      n %= 100;
+      if(n > 0) str += " and ";
+    }
+    if(n >= 20){
+      str += tens[Math.floor(n/10)];
+      if(n % 10 > 0) str += " " + ones[n % 10];
+    } else if(n > 0){
+      str += ones[n];
+    }
+    return str;
+  }
+
+  let n = Math.floor(num);
+  const crore = Math.floor(n / 10000000); n %= 10000000;
+  const lakh = Math.floor(n / 100000); n %= 100000;
+  const thousand = Math.floor(n / 1000); n %= 1000;
+  const rest = n;
+
+  let parts = [];
+  if(crore) parts.push(threeDigits(crore) + " Crore");
+  if(lakh) parts.push(threeDigits(lakh) + " Lakh");
+  if(thousand) parts.push(threeDigits(thousand) + " Thousand");
+  if(rest) parts.push(threeDigits(rest));
+
+  return parts.join(" ").trim();
+}
+
+// ---------- Generate printable bill ----------
+function buildBillHTML(copyLabel){
+  const project = document.getElementById('projectName').value || '';
+  const location = document.getElementById('location').value || '';
+  const dateVal = formatDateDMY(document.getElementById('billDate').value);
+  const billNo = document.getElementById('billNo').value || '';
+  const remarks = document.getElementById('remarks').value || '';
+  const total = calcTotal();
+  const words = numberToWords(Math.round(total));
+
+  let rowsHTML = '';
+  const rows = document.querySelectorAll('#itemsBody tr');
+  let rowCountVisible = 0;
+  rows.forEach((tr,i)=>{
+    const item = tr.querySelector('.f-item').value;
+    const unit = tr.querySelector('.f-unit').value;
+    const qty = tr.querySelector('.f-qty').value;
+    const rate = tr.querySelector('.f-rate').value;
+    const amt = tr.querySelector('.f-amount').textContent;
+    rowsHTML += `<tr>
+      <td>${i+1}</td>
+      <td class="p-item">${item||''}</td>
+      <td>${unit||''}</td>
+      <td>${qty||''}</td>
+      <td>${rate||''}</td>
+      <td>${(qty&&rate)?amt:''}</td>
+      ${i===0 ? `<td class="p-remarks" rowspan="${rows.length}">${remarks.replace(/\n/g,'<br>')}</td>` : ''}
+    </tr>`;
+    rowCountVisible++;
+  });
+
+  return `
+    <span class="copy-tag">${copyLabel}</span>
+    <div class="bhead">
+      <h2>${project}</h2>
+      <h3>${location}</h3>
+    </div>
+    <div class="bill-meta">
+      <span>Bill No: ${billNo}</span>
+      <span>Date: ${dateVal}</span>
+    </div>
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th style="width:6%">SL</th>
+          <th style="width:26%">Items</th>
+          <th style="width:10%">Unit</th>
+          <th style="width:12%">Quantity</th>
+          <th style="width:12%">Rate</th>
+          <th style="width:12%">Amount</th>
+          <th style="width:22%">Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHTML}
+        <tr class="print-total-row">
+          <td colspan="5" style="text-align:right;">Total Amount</td>
+          <td>${total.toLocaleString('en-IN',{maximumFractionDigits:2})}</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="in-word">In Word: <span>${words}</span></div>
+    <div class="sign-row">
+      <div>Prepared By</div>
+      <div>Checked By</div>
+      <div>Approved By</div>
+    </div>
+  `;
+}
+
+function generateBill(){
+  const hasItem = Array.from(document.querySelectorAll('.f-item')).some(i => i.value.trim() !== '');
+  if(!hasItem){
+    alert('অন্তত একটি Item লিখুন। (Please enter at least one item.)');
+    return;
+  }
+  document.getElementById('copy1').innerHTML = buildBillHTML('Office Copy');
+  document.getElementById('copy2').innerHTML = buildBillHTML('Accounts Copy');
+
+  document.getElementById('formView').style.display = 'none';
+  document.getElementById('previewShell').classList.add('active');
+
+  // bump bill sequence after successful generation
+  let n = parseInt(localStorage.getItem('dgl_bill_seq') || '0', 10) + 1;
+  localStorage.setItem('dgl_bill_seq', n);
+
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function backToForm(){
+  document.getElementById('previewShell').classList.remove('active');
+  document.getElementById('formView').style.display = 'block';
+}
+
+// ---------- PDF download ----------
+async function downloadPDF(){
+  const btn = document.getElementById('downloadBtn');
+  const original = btn.textContent;
+  btn.textContent = 'Preparing PDF...';
+  btn.disabled = true;
+  try{
+    const target = document.getElementById('printArea');
+    const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = 210, pageHeight = 297;
+    const imgProps = { w: canvas.width, h: canvas.height };
+    const ratio = imgProps.h / imgProps.w;
+    let renderW = pageWidth, renderH = pageWidth * ratio;
+    if(renderH > pageHeight){ renderH = pageHeight; renderW = pageHeight / ratio; }
+    const offsetX = (pageWidth - renderW)/2;
+    pdf.addImage(imgData, 'JPEG', offsetX, 0, renderW, renderH);
+    const billNo = document.getElementById('billNo').value || 'bill';
+    pdf.save(`${billNo}.pdf`);
+  }catch(err){
+    console.error(err);
+    alert('PDF তৈরি করতে সমস্যা হয়েছে, দয়া করে আবার চেষ্টা করুন।');
+  }finally{
+    btn.textContent = original;
+    btn.disabled = false;
+  }
+}
+
+// ---------- init ----------
+document.getElementById('billDate').value = todayISO();
+initBillNo();
+resetRows();
+</script>
+</body>
+</html>
