@@ -135,6 +135,7 @@
   }
   table.items td input:focus{background:#fff;}
   table.items td.item-cell input{text-align:left;}
+  table.items td.remarks-cell input{text-align:left;}
   table.items td.amount-cell{
     font-weight:700;
     color:var(--navy);
@@ -286,6 +287,45 @@
   .footnote{
     text-align:center;color:#7d93a6;font-size:12px;margin-top:10px;
   }
+  .credit{
+    text-align:center;
+    font-size:10px;
+    color:#9fb0c0;
+    margin-top:4px;
+  }
+  .credit a{
+    color:#9fb0c0;
+    text-decoration:none;
+    border-bottom:1px dotted #9fb0c0;
+  }
+  .credit a:hover{color:#c8d6e2;}
+
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+
+  td.remarks-cell{padding:0 !important;vertical-align:top;}
+  .remarks-inner{position:relative;padding:6px;height:100%;min-height:32px;}
+  .remarks-inner .f-remarks{width:100%;}
+  .merge-icon{
+    position:absolute;
+    left:50%;
+    bottom:-11px;
+    transform:translateX(-50%);
+    width:20px;height:20px;
+    border-radius:50%;
+    background:var(--navy);
+    color:#fff;
+    border:2px solid var(--paper);
+    font-size:12px;
+    line-height:16px;
+    cursor:pointer;
+    z-index:2;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+  }
+  .merge-icon:hover{background:var(--accent);}
+  .merge-icon.is-merged{background:var(--accent);}
 </style>
 </head>
 <body>
@@ -323,20 +363,23 @@
 
     <div class="card">
       <p class="section-label">Items</p>
+      <div class="table-scroll">
       <table class="items" id="itemsTable">
         <thead>
           <tr>
             <th style="width:36px;">SL</th>
-            <th>Items</th>
-            <th style="width:70px;">Unit</th>
-            <th style="width:80px;">Qty</th>
-            <th style="width:90px;">Rate</th>
-            <th style="width:100px;">Amount</th>
+            <th style="width:210px;">Items</th>
+            <th style="width:60px;">Unit</th>
+            <th style="width:70px;">Qty</th>
+            <th style="width:80px;">Rate</th>
+            <th style="width:90px;">Amount</th>
+            <th style="width:150px;">Remarks</th>
             <th style="width:34px;"></th>
           </tr>
         </thead>
         <tbody id="itemsBody"></tbody>
       </table>
+      </div>
       <div class="table-actions">
         <button type="button" class="btn btn-outline" onclick="addRow()">+ Add Row</button>
         <button type="button" class="btn btn-ghost" onclick="resetRows()">Reset Items</button>
@@ -347,11 +390,6 @@
         <span class="val" id="totalDisplay">0</span>
       </div>
       <div class="words-preview">In Word: <b id="wordsDisplay">Zero Taka Only</b></div>
-    </div>
-
-    <div class="card remarks-wrap">
-      <p class="section-label">Remarks</p>
-      <textarea id="remarks" placeholder="Type work details / remarks here..."></textarea>
     </div>
 
     <div class="card">
@@ -382,6 +420,7 @@
       <button type="button" class="btn btn-accent" onclick="generateBill()">Generate Bill →</button>
     </div>
     <p class="footnote">Bill size adjusts automatically — stays within half a page for a few items, grows up to a full A4 page for more.</p>
+    <p class="credit">Made by <a href="https://www.facebook.com/mdrashedulhasan02/" target="_blank" rel="noopener">Md Rashedul Hasan</a></p>
   </div>
 
   <div id="previewShell" class="preview-shell">
@@ -434,6 +473,10 @@ function formatDateDMY(iso){
   return d + '.' + m + '.' + y.slice(2);
 }
 
+function mergeIconHTML(){
+  return '<button type="button" class="merge-icon" onclick="toggleMerge(this)" title="Merge with next row">+</button>';
+}
+
 function makeRow(item, unit, qty, rate){
   item = item || ''; unit = unit || ''; qty = qty || ''; rate = rate || '';
   rowCount++;
@@ -446,6 +489,7 @@ function makeRow(item, unit, qty, rate){
     '<td><input type="number" class="f-qty" value="' + qty + '" min="0" step="any" oninput="calcRow(this)"></td>' +
     '<td><input type="number" class="f-rate" value="' + rate + '" min="0" step="any" oninput="calcRow(this)"></td>' +
     '<td class="amount-cell f-amount">0</td>' +
+    '<td class="remarks-cell"><div class="remarks-inner"><input type="text" class="f-remarks" placeholder="Remarks">' + mergeIconHTML() + '</div></td>' +
     '<td><button type="button" class="row-del" onclick="deleteRow(this)" title="Remove row">&times;</button></td>';
   return tr;
 }
@@ -453,13 +497,89 @@ function addRow(item, unit, qty, rate){
   const body = document.getElementById('itemsBody');
   body.appendChild(makeRow(item, unit, qty, rate));
   renumber();
+  refreshMergeIcons();
 }
 function deleteRow(btn){
   const body = document.getElementById('itemsBody');
   if(body.children.length <= 1) return;
-  btn.closest('tr').remove();
+  const tr = btn.closest('tr');
+  const remarksTd = tr.querySelector('.remarks-cell');
+  if(remarksTd){
+    const rs = remarksTd.rowSpan || 1;
+    if(rs > 1){
+      const nextTr = tr.nextElementSibling;
+      remarksTd.rowSpan = rs - 1;
+      const delTd = nextTr.querySelector('.row-del').closest('td');
+      nextTr.insertBefore(remarksTd, delTd);
+    }
+  } else {
+    let prev = tr.previousElementSibling;
+    while(prev){
+      const ownerTd = prev.querySelector('.remarks-cell');
+      if(ownerTd){
+        ownerTd.rowSpan = Math.max(1, (ownerTd.rowSpan || 1) - 1);
+        break;
+      }
+      prev = prev.previousElementSibling;
+    }
+  }
+  tr.remove();
   renumber();
+  refreshMergeIcons();
   calcTotal();
+}
+function toggleMerge(btn){
+  const td = btn.closest('td');
+  const rows = Array.from(document.querySelectorAll('#itemsBody tr'));
+  const tr = td.closest('tr');
+  const idx = rows.indexOf(tr);
+  const rs = td.rowSpan || 1;
+
+  if(rs > 1){
+    // unmerge the last row currently covered by this cell
+    const lastCoveredIdx = idx + rs - 1;
+    const targetTr = rows[lastCoveredIdx];
+    td.rowSpan = rs - 1;
+    const newTd = document.createElement('td');
+    newTd.className = 'remarks-cell';
+    newTd.innerHTML = '<div class="remarks-inner"><input type="text" class="f-remarks" placeholder="Remarks">' + mergeIconHTML() + '</div>';
+    const delTd = targetTr.querySelector('.row-del').closest('td');
+    targetTr.insertBefore(newTd, delTd);
+  } else {
+    const nextIdx = idx + 1;
+    if(nextIdx >= rows.length) return;
+    const nextTr = rows[nextIdx];
+    const nextTd = nextTr.querySelector('.remarks-cell');
+    if(!nextTd) return;
+    td.rowSpan = rs + (nextTd.rowSpan || 1);
+    nextTr.removeChild(nextTd);
+  }
+  refreshMergeIcons();
+}
+function refreshMergeIcons(){
+  const rows = Array.from(document.querySelectorAll('#itemsBody tr'));
+  rows.forEach(function(tr, idx){
+    const td = tr.querySelector('.remarks-cell');
+    if(!td) return;
+    const rs = td.rowSpan || 1;
+    const icon = td.querySelector('.merge-icon');
+    if(!icon) return;
+    const bottomIdx = idx + rs - 1;
+    const isLastRow = bottomIdx === rows.length - 1;
+    if(rs > 1){
+      icon.textContent = '−';
+      icon.classList.add('is-merged');
+      icon.title = 'Unmerge last row';
+      icon.style.display = 'flex';
+    } else if(isLastRow){
+      icon.style.display = 'none';
+    } else {
+      icon.textContent = '+';
+      icon.classList.remove('is-merged');
+      icon.title = 'Merge with next row';
+      icon.style.display = 'flex';
+    }
+  });
 }
 function renumber(){
   document.querySelectorAll('#itemsBody tr').forEach(function(tr,i){
@@ -535,7 +655,6 @@ function buildBillHTML(){
   const location = document.getElementById('location').value || '';
   const dateVal = formatDateDMY(document.getElementById('billDate').value);
   const billNo = document.getElementById('billNo').value || '';
-  const remarks = document.getElementById('remarks').value || '';
   const total = calcTotal();
   const words = numberToWords(Math.round(total)) + ' Taka Only';
 
@@ -547,6 +666,16 @@ function buildBillHTML(){
     const qty = tr.querySelector('.f-qty').value;
     const rate = tr.querySelector('.f-rate').value;
     const amt = tr.querySelector('.f-amount').textContent;
+
+    let remarksCell = '';
+    const remarksTd = tr.querySelector('.remarks-cell');
+    if(remarksTd){
+      const remarksText = remarksTd.querySelector('.f-remarks').value;
+      const rs = remarksTd.rowSpan || 1;
+      remarksCell = '<td class="p-remarks"' + (rs > 1 ? ' rowspan="' + rs + '"' : '') + '>' +
+        (remarksText || '').replace(/\n/g,'<br>') + '</td>';
+    }
+
     rowsHTML += '<tr>' +
       '<td>' + (i+1) + '</td>' +
       '<td class="p-item">' + (item||'') + '</td>' +
@@ -554,7 +683,7 @@ function buildBillHTML(){
       '<td>' + (qty||'') + '</td>' +
       '<td>' + (rate||'') + '</td>' +
       '<td>' + ((qty&&rate)?amt:'') + '</td>' +
-      (i===0 ? ('<td class="p-remarks" rowspan="' + rows.length + '">' + remarks.replace(/\n/g,'<br>') + '</td>') : '') +
+      remarksCell +
       '</tr>';
   });
 
